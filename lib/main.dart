@@ -1,7 +1,9 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'src/connected_messages.dart';
 import 'src/designs_screen.dart';
 import 'src/home_screen.dart';
 import 'src/messages_screen.dart';
@@ -9,12 +11,23 @@ import 'src/print_screen.dart';
 import 'src/printing.dart';
 import 'src/ui.dart';
 
-void main() {
-  runApp(const MmrApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  const url = String.fromEnvironment('SUPABASE_URL');
+  const key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  if (url.isEmpty != key.isEmpty) {
+    throw StateError('Set both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY.');
+  }
+  final supabase = url.isEmpty
+      ? null
+      : await Supabase.initialize(url: url, publishableKey: key, debug: false);
+  runApp(MmrApp(messagingClient: supabase?.client));
 }
 
 class MmrApp extends StatelessWidget {
-  const MmrApp({super.key});
+  const MmrApp({super.key, this.messagingClient});
+
+  final SupabaseClient? messagingClient;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +39,7 @@ class MmrApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: purple)
             .copyWith(primary: purple, onSurface: inkColor),
       ),
-      home: const _PrintingApp(),
+      home: _PrintingApp(messagingClient: messagingClient),
     );
   }
 }
@@ -43,7 +56,9 @@ enum _Tab {
 }
 
 class _PrintingApp extends StatefulWidget {
-  const _PrintingApp();
+  const _PrintingApp({required this.messagingClient});
+
+  final SupabaseClient? messagingClient;
 
   @override
   State<_PrintingApp> createState() => _PrintingAppState();
@@ -59,6 +74,7 @@ class _PrintingAppState extends State<_PrintingApp> {
   PrintDesign? _initialPrintDesign;
   int _printSession = 0;
   bool _isPicking = false;
+  bool _openedMessages = false;
 
   @override
   void dispose() {
@@ -70,7 +86,10 @@ class _PrintingAppState extends State<_PrintingApp> {
     if (tab == _tab) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
-      if (tab == _Tab.messages) _beforeMessages = _tab;
+      if (tab == _Tab.messages) {
+        _beforeMessages = _tab;
+        _openedMessages = true;
+      }
       _tab = tab;
     });
   }
@@ -214,11 +233,21 @@ class _PrintingAppState extends State<_PrintingApp> {
                             'Hi! I’d like to ask about ${design.name}.',
                           ),
                         ),
-                        MessagesScreen(
-                          controller: _messageDraft,
-                          onBack: () => _selectTab(_beforeMessages),
-                          onPickFile: _pickFile,
-                        ),
+                        if (widget.messagingClient case final client?)
+                          if (_openedMessages)
+                            ConnectedMessages(
+                              client: client,
+                              draft: _messageDraft,
+                              onBack: () => _selectTab(_beforeMessages),
+                            )
+                          else
+                            const SizedBox.shrink()
+                        else
+                          MessagesScreen(
+                            controller: _messageDraft,
+                            onBack: () => _selectTab(_beforeMessages),
+                            onPickFile: _pickFile,
+                          ),
                       ],
                     ),
                   ),
