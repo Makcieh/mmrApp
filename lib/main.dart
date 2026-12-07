@@ -242,7 +242,6 @@ class _BottomNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const messages = _Tab.messages;
-    final chatSelected = current == messages;
 
     return SafeArea(
       top: false,
@@ -251,22 +250,21 @@ class _BottomNavigation extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: Semantics(
-                selected: chatSelected,
+            if (current != messages) ...[
+              Align(
+                alignment: Alignment.centerRight,
                 child: FloatingActionButton(
                   tooltip: messages.label,
                   onPressed: () => onSelect(messages),
                   shape: const CircleBorder(),
-                  backgroundColor: chatSelected ? purple : lime,
-                  foregroundColor: chatSelected ? Colors.white : plum,
+                  backgroundColor: lime,
+                  foregroundColor: plum,
                   elevation: 6,
                   child: Icon(messages.icon, size: 25),
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
+              const SizedBox(height: 8),
+            ],
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 280),
               child: Material(
